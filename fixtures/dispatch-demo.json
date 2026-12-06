@@ -1,0 +1,134 @@
+[
+  {
+    "action": "create-schedule",
+    "data": {"label": "last-radio-window"},
+    "expect": {"release": 1}
+  },
+  {
+    "action": "upload-schedule",
+    "data": {
+      "release": 1,
+      "sailings": [
+        {"boat": "甲", "origin": "West", "destination": "Reef", "departure": 505, "arrival": 560, "carrier": "Coastal"},
+        {"boat": "慢船", "origin": "West", "destination": "Reef", "departure": 520, "arrival": 650, "carrier": "Coastal"},
+        {"boat": "乙", "origin": "Pier", "destination": "Reef", "departure": 510, "arrival": 545, "carrier": "Harbor"}
+      ]
+    },
+    "expect": {"accepted": 3}
+  },
+  {
+    "action": "publish-schedule",
+    "data": {"release": 1},
+    "expect": {"sailings": 3}
+  },
+  {
+    "action": "ingest-notices",
+    "data": {"notices": [
+      {"boat": "甲", "sequence": 1, "state": "running", "received": 400},
+      {"boat": "乙", "sequence": 1, "state": "running", "received": 400}
+    ]},
+    "expect": {"applied": 2}
+  },
+  {
+    "action": "dispatch-plan",
+    "data": {
+      "now": 500,
+      "notice_max_age": 90,
+      "counters": [
+        {"counter": "West柜台", "origin": "West", "destination": "Reef", "waiting": [
+          {"boat": "甲", "passengers": 10, "consequence": "slow_boat", "alternative": "慢船"}
+        ]},
+        {"counter": "Pier柜台", "origin": "Pier", "destination": "Reef", "waiting": [
+          {"boat": "乙", "passengers": 2, "consequence": "no_service"}
+        ]}
+      ]
+    },
+    "expect": {
+      "status": "ask",
+      "ask_first": "乙",
+      "waiting": ["甲"],
+      "ask_queue": ["乙", "甲"],
+      "exempt": []
+    }
+  },
+  {
+    "action": "dispatch-point",
+    "data": {
+      "slot": 500,
+      "calls": [
+        {"call_id": "call-jia", "boat": "甲", "counter": "West柜台", "passengers": 10, "consequence": "slow_boat"},
+        {"call_id": "call-yi", "boat": "乙", "counter": "Pier柜台", "passengers": 2, "consequence": "no_service"}
+      ]
+    },
+    "expect": {
+      "transmitted_call_id": "call-yi",
+      "transmitted_boat": "乙",
+      "boats_order": ["乙", "甲"],
+      "queued_call_ids": ["call-jia"],
+      "queued_boats": ["甲"]
+    }
+  },
+  {
+    "action": "ingest-notices",
+    "data": {"notices": [
+      {"boat": "乙", "sequence": 2, "state": "running", "received": 515}
+    ]},
+    "expect": {"applied": 1}
+  },
+  {
+    "action": "dispatch-reply",
+    "data": {
+      "call_id": "call-yi",
+      "reply_id": "reply-yi-late",
+      "state": "cancelled",
+      "sequence": 1,
+      "received": 498,
+      "arrived_at": 520,
+      "late": true
+    },
+    "expect": {
+      "correlated": true,
+      "call_id": "call-yi",
+      "reply_id": "reply-yi-late",
+      "late": true,
+      "superseded": true,
+      "answer_source": "latest_notice",
+      "answer_state": "running",
+      "answer_label": "开船"
+    }
+  },
+  {
+    "action": "dispatch-promote",
+    "data": {"call_id": "call-jia", "slot": 540},
+    "expect": {
+      "promoted": true,
+      "call_id": "call-jia",
+      "slot": 540,
+      "status": "calling"
+    }
+  },
+  {
+    "action": "dispatch-reply",
+    "data": {
+      "call_id": "call-jia",
+      "state": "running",
+      "sequence": 1,
+      "received": 543,
+      "arrived_at": 545
+    },
+    "expect": {
+      "correlated": true,
+      "answer_source": "reply",
+      "answer_state": "running",
+      "answer_label": "开船"
+    }
+  },
+  {
+    "action": "dispatch-board",
+    "data": {"now": 545},
+    "expect": {
+      "queue": [],
+      "stale": [{"boat": "甲", "sequence": 1, "age": 145}]
+    }
+  }
+]

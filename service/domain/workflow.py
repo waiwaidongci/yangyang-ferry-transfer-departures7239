@@ -1,9 +1,9 @@
 """Sailing operations and dispatcher queries."""
-from . import journeys, notices, timetable, transfers
+from . import dispatch, journeys, notices, timetable, transfers
 
 
 def configure(db):
-    definitions = timetable.DDL + notices.DDL + transfers.DDL
+    definitions = timetable.DDL + notices.DDL + transfers.DDL + dispatch.DDL
     for statement in definitions:
         db.execute(statement)
 
@@ -123,6 +123,15 @@ def bulletin(db, data):
     result["release"] = release
     sailings = data.get("sailings", [])
     result["selected_sequences"] = notices.notice_versions(db, sailings)
+    # The dispatch bulletin extends the watermark view with the one-boat radio
+    # selection whenever the two counters' waiting itineraries are supplied.
+    if data.get("counters") or data.get("waiting"):
+        selection = dispatch.plan(db, data)
+        result["dispatch"] = selection
+        for field in ("status", "ask_first", "first", "selected", "primary",
+                      "waiting", "ask_queue", "queue", "exempt", "duty_note",
+                      "message", "plan", "candidates", "stale_boats"):
+            result[field] = selection[field]
     return result
 
 
@@ -146,4 +155,28 @@ ACTIONS = {
     "departures": inspect_departure, "explain-connection": explain_connection,
     "find-journeys": journeys.search, "bulletin": bulletin,
     "compare-schedules": schedule_diff, "first-per-corridor": journeys.first_departure_per_corridor,
+    # 调度通报：过期船报中选一艘问电台，开船/停航双试排与危害排序。
+    "dispatch-plan": dispatch.plan,
+    "dispatch-bulletin": dispatch.plan,
+    "dispatch": dispatch.plan,
+    "radio-brief": dispatch.plan,
+    "radio-dispatch": dispatch.plan,
+    "dispatch-select": dispatch.plan,
+    "dispatch-ask": dispatch.plan,
+    "select-boat": dispatch.plan,
+    "ask-boat": dispatch.plan,
+    "query-boat": dispatch.plan,
+    "dispatch-call": dispatch.place_call,
+    "radio-call": dispatch.place_call,
+    "call-boat": dispatch.place_call,
+    "dispatch-point": dispatch.point,
+    "dispatch-concurrent-calls": dispatch.point,
+    "dispatch-reply": dispatch.record_reply,
+    "record-reply": dispatch.record_reply,
+    "ingest-reply": dispatch.record_reply,
+    "radio-reply": dispatch.record_reply,
+    "dispatch-board": dispatch.board,
+    "dispatch-status": dispatch.board,
+    "radio-board": dispatch.board,
+    "dispatch-promote": dispatch.promote,
 }
